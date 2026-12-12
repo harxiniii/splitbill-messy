@@ -7,9 +7,16 @@ alwaysApply: true
 
 - Amounts are rupee strings with two decimal places, such as `"100.00"`.
 - Split each expense equally across its participants, in listed order, in whole rupees.
-- Each leftover ₹1 goes to the next earlier name.
+- Leftover rupees go to participants with the smallest leftover count so far.
+- Ties for leftover rupees go to the earlier name on this expense.
+- Anyone not on this expense is skipped for leftover rupees on this bill.
+- Anything under ₹1 stays with the earliest name and does not change leftover counts.
 - The payer is owed the full amount, then owes their own share like everyone else.
-- Dinner example: Asha pays `"100.00"` for Dev, Rhea, and Asha. Dev pays Asha `34.00`. Rhea pays Asha `33.00`.
+- Settlement nets every expense in recorded order.
+- Walk debtors in group order and creditors in group order.
+- Each transfer is the smaller of the two remaining amounts.
+- One dinner: Asha pays `"100.00"` for Dev, Rhea, Asha. Dev pays Asha `34.00`. Rhea pays Asha `33.00`.
+- Second dinner: Dev pays Asha `67.00` and Rhea pays Asha `67.00` in total.
 - `POST /groups` returns `201` and `{id, name, participants}`.
 - `POST /groups/{id}/expenses` returns `201`.
 - Omitted participants means the whole group, in the group's order.
@@ -18,5 +25,3 @@ alwaysApply: true
 - A bad amount, an unknown person, or an empty name is `400` or `422`, never `500`.
 - Store names as given, including apostrophes. `O'Brien` is a valid participant.
 - Paying only for yourself creates no transfer.
-- A blank group name or a blank participant is `400` or `422`.
-- A payer who is not in the group is `400` or `422`.
