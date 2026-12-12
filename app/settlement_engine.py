@@ -16,7 +16,7 @@ def balances_for(expenses, members):
         participants = expense["participants"] or list(members)
         shares = whole_shares(rupees, participants)
         balances[expense["payer"]] = balances.get(expense["payer"], 0) + rupees
-        for person, share in zip(participants, shares):
+        for person, share in zip(participants, shares, strict=True):
             balances[person] = balances.get(person, 0) - share
     return balances
 
