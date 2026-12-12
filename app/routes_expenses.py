@@ -15,22 +15,20 @@ def _blank(value):
     return not isinstance(value, str) or not value.strip()
 
 
-def _check_expense(payload, members):
-    if not isinstance(payload, dict):
-        raise ValueError("body")
+def _payer_of(payload, members):
     payer = payload.get("payer")
     if _blank(payer):
         raise ValueError("payer")
     if payer not in members:
         raise ValueError("payer")
-    amount, _rupees = parse_amount(payload.get("amount"))
-    description = payload.get("description") or ""
-    if not isinstance(description, str):
-        raise ValueError("description")
+    return payer
+
+
+def _participants_of(payload, members):
     chosen = payload.get("participants")
-    if chosen is None:
-        chosen = list(members)
-    if not isinstance(chosen, list) or len(chosen) == 0:
+    if chosen is None or chosen == []:
+        return list(members)
+    if not isinstance(chosen, list):
         raise ValueError("participants")
     cleaned = []
     for person in chosen:
@@ -39,29 +37,41 @@ def _check_expense(payload, members):
         if person in cleaned:
             raise ValueError("duplicate")
         cleaned.append(person)
-    return payer, amount, description, cleaned
+    return cleaned
+
+
+def _check_expense(payload, members):
+    if not isinstance(payload, dict):
+        raise ValueError("body")
+    payer = _payer_of(payload, members)
+    amount, _rupees = parse_amount(payload.get("amount"))
+    description = payload.get("description") or ""
+    if not isinstance(description, str):
+        raise ValueError("description")
+    return payer, amount, description, _participants_of(payload, members)
+
+
+def _load_group(group_id):
+    group = get_group(group_id)
+    if group is None:
+        raise LookupError("missing")
+    return group
 
 
 @router.post("/groups/{group_id}/expenses")
 @swallow
 def post_expense(group_id: int, payload: dict):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
+    group = _load_group(group_id)
     payer, amount, description, participants = _check_expense(payload, group["participants"])
     expense_id = insert_expense(group_id, payer, amount, description, participants)
-    return JSONResponse(
-        status_code=201,
-        content=expense_payload(expense_id, payer, amount, description, participants),
-    )
+    body = expense_payload(expense_id, payer, amount, description, participants)
+    return JSONResponse(status_code=201, content=body)
 
 
 @router.get("/groups/{group_id}/settlement")
 @swallow
 def read_settlement(group_id: int):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
+    group = _load_group(group_id)
     expenses = list_expenses(group_id)
     return JSONResponse(content={"transfers": settle(expenses, group["participants"])})
 
@@ -69,8 +79,6 @@ def read_settlement(group_id: int):
 @router.get("/groups/{group_id}/summary")
 @swallow
 def read_summary(group_id: int):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
+    group = _load_group(group_id)
     transfers = settle(list_expenses(group_id), group["participants"])
     return JSONResponse(content={"summary": format_summary(group["name"], transfers)})

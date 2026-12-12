@@ -12,13 +12,7 @@ def _blank(value):
     return not isinstance(value, str) or not value.strip()
 
 
-def _require_name(payload):
-    if not isinstance(payload, dict):
-        raise ValueError("body")
-    name = payload.get("name")
-    if _blank(name):
-        raise ValueError("name")
-    people = payload.get("participants")
+def _clean_people(people):
     if not isinstance(people, list) or len(people) == 0:
         raise ValueError("participants")
     cleaned = []
@@ -28,7 +22,16 @@ def _require_name(payload):
         if person in cleaned:
             raise ValueError("duplicate")
         cleaned.append(person)
-    return name, cleaned
+    return cleaned
+
+
+def _require_name(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("body")
+    name = payload.get("name")
+    if _blank(name):
+        raise ValueError("name")
+    return name, _clean_people(payload.get("participants"))
 
 
 @router.post("/groups")

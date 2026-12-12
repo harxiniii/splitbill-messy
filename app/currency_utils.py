@@ -3,6 +3,16 @@ import re
 AMOUNT_PATTERN = re.compile(r"^\d+\.\d{2}$")
 
 
+def to_float(value):
+    if isinstance(value, str):
+        value = value.strip().replace("Rs", "").replace("₹", "")
+    return float(value)
+
+
+def round_rupees(value):
+    return round(to_float(value), 2)
+
+
 def parse_amount(value):
     if not isinstance(value, str) or not AMOUNT_PATTERN.fullmatch(value):
         raise ValueError("amount")
